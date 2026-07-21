@@ -37,6 +37,7 @@
 // and receives the result directly — no runtime messaging involved.
 
 import { record } from "rrweb"
+import { stripNotateFromSnapshot } from "./strip-notate.js"
 
 var _w = /** @type {any} */ (window)
 
@@ -150,12 +151,27 @@ if (!_w.__notateReviewSnapshot) {
     })
   }
 
+  /** The document's ACTUAL laid-out content width — never the viewport. With
+   *  the panel/rail push active (margin-right on <html>), the html box IS the
+   *  content box, so both measurements exclude the pushed strip; max() keeps
+   *  pages with genuine horizontal overflow at their full scrollable width.
+   *  @returns {number} */
+  function measureContentWidth() {
+    const doc = document.documentElement
+    let rectW = 0
+    try { rectW = Math.round(doc.getBoundingClientRect().width) } catch { /* SVG roots */ }
+    return Math.max(rectW, doc.scrollWidth) || window.innerWidth
+  }
+
   /** One capture pass → gzipped payload (or null when no FullSnapshot came out).
-   *  @param {{ inlineImages: boolean }} opts
+   *  Notate's own serialized chrome (panel-push margin, [data-notate-ui]
+   *  subtrees) is stripped from the events BEFORE gzip — see strip-notate.js.
+   *  @param {{ inlineImages: boolean, contentW: number }} opts
    *  @returns {Promise<{ gz: Uint8Array, rawBytes: number } | null>} */
   async function capturePass(opts) {
     const events = await captureCoreEvents(opts)
     if (!events.some((e) => e.type === 2)) return null
+    stripNotateFromSnapshot(events, { contentW: opts.contentW })
     const json = JSON.stringify(events)
     return { gz: await gzipString(json), rawBytes: json.length }
   }
@@ -184,14 +200,17 @@ if (!_w.__notateReviewSnapshot) {
     } catch { /* best-effort — capture proceeds either way */ }
     try {
       await primeLazyContent()
+      // Measured AFTER priming (images/lazy sections have laid out) and BEFORE
+      // recording, on the same layout the pins were placed on.
+      const contentW = measureContentWidth()
       const budget = Number(maxGzBytes) > 0 ? Number(maxGzBytes) : Infinity
       let mode = "inline-images"
-      let pass = await capturePass({ inlineImages: true })
+      let pass = await capturePass({ inlineImages: true, contentW })
       if (pass && pass.gz.length > budget) {
         // Inlined images blew the budget — trade image self-containment for
         // size and keep the full live DOM (images load from their origin).
         mode = "linked-images"
-        pass = await capturePass({ inlineImages: false })
+        pass = await capturePass({ inlineImages: false, contentW })
       }
       if (!pass) return { error: "no_fullsnapshot" }
       const doc = document.documentElement
@@ -200,7 +219,7 @@ if (!_w.__notateReviewSnapshot) {
         bytes: pass.gz.length,
         rawBytes: pass.rawBytes,
         mode,
-        docW: doc.scrollWidth || window.innerWidth,
+        docW: contentW,
         docH: doc.scrollHeight || window.innerHeight,
         viewportW: window.innerWidth,
         viewportH: window.innerHeight,

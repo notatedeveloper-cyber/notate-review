@@ -1,0 +1,1 @@
+import{z as e}from"./vendor-radix-BYGeY2r7.js";import{r as o}from"./vendor-icons-ChsOxs71.js";function c({children:r}){return o.useEffect(()=>{const t=document.documentElement;t.classList.remove("dark"),t.classList.add("light"),t.style.colorScheme="light"},[]),e.jsx(e.Fragment,{children:r})}export{c as ThemeProvider};
