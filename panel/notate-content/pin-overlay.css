@@ -1,0 +1,660 @@
+      :host {
+        --background: oklch(1 0 0);
+        --foreground: oklch(0.141 0.005 285.823);
+        --card: oklch(1 0 0);
+        --muted: oklch(0.967 0.001 286.375);
+        --muted-foreground: oklch(0.552 0.016 285.938);
+        --border: oklch(0.92 0.004 286.32);
+        --primary: oklch(0.5 0.134 242.749);
+        --primary-foreground: oklch(0.977 0.013 236.62);
+        --accent: oklch(0.967 0.001 286.375);
+        --accent-foreground: oklch(0.21 0.006 285.885);
+        --radius: 0.625rem;
+        --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+        --ease-out:    cubic-bezier(.2, .8, .2, 1);
+      }
+      :host, .layer {
+        font-family: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont,
+                      "Segoe UI", Roboto, sans-serif;
+        font-feature-settings: "cv11", "ss01", "ss03";
+        letter-spacing: -0.24px;
+      }
+      .layer { position: fixed; inset: 0; pointer-events: none; }
+
+      .pick-veil {
+        position: fixed; inset: 0;
+        /* Fully transparent — the veil exists only to capture pointer
+           events and render the picker cursor; tinting the page made
+           pin mode read as a modal overlay, which it isn't. The hover
+           outline + label provide all the visual feedback the user
+           needs to know they're in pick mode. */
+        background: transparent;
+        pointer-events: auto;
+        cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22"><path d="M3 2 L17.5 12 L11 13 L8.5 19.5 Z" fill="%230f172a" stroke="white" stroke-width="1.6" stroke-linejoin="round"/></svg>') 3 2, default;
+      }
+      .pick-hint {
+        position: fixed;
+        background: var(--foreground); color: var(--background);
+        padding: 5px 9px 5px 10px; border-radius: 8px;
+        font-size: 11px; font-weight: 500; pointer-events: none;
+        box-shadow: 0 8px 24px oklch(0 0 0 / .25);
+        display: inline-flex; align-items: center; gap: 6px;
+        white-space: nowrap; opacity: 0;
+        transition: opacity 120ms ease;
+        will-change: transform;
+      }
+      .pick-hint.visible { opacity: .96; }
+      .pick-hint kbd {
+        background: oklch(0.27 0.006 286); border: 1px solid oklch(0.37 0.013 285.805);
+        border-radius: 4px; padding: 1px 5px;
+        font-size: 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      .dim-layer {
+        position: fixed;
+        background: oklch(0.21 0.006 285.885 / .26);
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 160ms cubic-bezier(.4, 0, .6, 1);
+      }
+      .dim-layer.visible { opacity: 1; }
+      .hover-outline {
+        position: fixed; pointer-events: none;
+        box-sizing: border-box;
+        border: 1.4px solid oklch(0.78 0.11 240);
+        background: oklch(0.78 0.11 240 / .12);
+        border-radius: 6px;
+        transition: left 80ms var(--ease-out),
+                    top 80ms var(--ease-out),
+                    width 80ms var(--ease-out),
+                    height 80ms var(--ease-out),
+                    opacity 120ms ease;
+      }
+      .hover-label {
+        position: fixed; pointer-events: none;
+        background: oklch(1 0 0 / .94);
+        color: oklch(0.30 0.012 286);
+        font-size: 11px; line-height: 1; font-weight: 500;
+        padding: 5px 8px; border-radius: 5px;
+        border: 1px solid oklch(0.78 0.11 240 / .35);
+        box-shadow: 0 4px 12px oklch(0 0 0 / .10);
+        backdrop-filter: blur(8px) saturate(140%);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        white-space: nowrap; max-width: 60vw; overflow: hidden; text-overflow: ellipsis;
+        transition: left 80ms var(--ease-out),
+                    top  80ms var(--ease-out),
+                    opacity 120ms ease;
+      }
+
+      .screenshot-veil {
+        position: fixed; top: 0; left: 0; bottom: 0; right: 0;
+        /* No pre-drag dim — the active toolbar tab + crosshair cursor + cursor
+           badge are enough mode signal. The dim only appears once dragging
+           starts (via .screenshot-selection's box-shadow) so the user can
+           see exactly what's selected. overflow:hidden still needed to clip
+           that during-drag shadow to the veil's bounds. */
+        background: transparent;
+        cursor: crosshair; pointer-events: auto; z-index: 6;
+        overflow: hidden;
+        transition: background 100ms ease;
+      }
+      .screenshot-veil.has-selection { background: transparent; }
+      .screenshot-selection {
+        position: absolute;
+        border: 1.5px dashed oklch(1 0 0 / 0.9);
+        background: transparent;
+        border-radius: 2px; pointer-events: none;
+        z-index: 7; box-sizing: border-box;
+        /* Spotlight: 9999px outset shadow paints the dim everywhere outside
+           the rect, leaving the rectangle itself perfectly clear. Clipped
+           by the veil's overflow:hidden. */
+        box-shadow: 0 0 0 9999px oklch(0.1 0 0 / 0.35);
+      }
+
+      /* ── Cursor mode badge ─────────────────────────────────────────────────── */
+      .cursor-badge {
+        position: fixed; left: -200px; top: -200px; pointer-events: none; z-index: 9;
+        display: flex; align-items: center; gap: 2px;
+        background: var(--foreground);
+        padding: 3px; border-radius: 8px;
+        box-shadow: 0 2px 10px oklch(0 0 0 / .30);
+      }
+      .cursor-badge-slot {
+        width: 22px; height: 22px;
+        display: flex; align-items: center; justify-content: center;
+        border-radius: 5px;
+        color: var(--background);
+        opacity: 0.32;
+        transition: opacity 0.12s ease, background 0.12s ease;
+      }
+      .cursor-badge-slot.active {
+        background: oklch(1 0 0 / 0.13);
+        opacity: 1;
+      }
+      .cursor-badge-label {
+        font-size: 10px; font-weight: 500; color: var(--background);
+        opacity: 0.6; padding: 0 4px 0 2px; white-space: nowrap;
+      }
+      @keyframes badge-in {
+        from { opacity: 0; transform: scale(0.78); }
+        to   { opacity: 1; transform: scale(1); }
+      }
+
+      /* "Thunk" entrance: a fast rise to an overshoot, a dip below target
+         (the recoil), then settle. Shadow is coupled to the scale — it lifts
+         large/soft on the overshoot (rising toward the eye) and tucks
+         tight/dark on the dip (weight pressing down) — which is what sells
+         "landed" over "inflated". Lands exactly on .pin's resting shadow so
+         there's no jump when the animation clears. */
+      @keyframes pin-in {
+        0%   { opacity: 0; transform: translate(-12px, -12px) scale(0.55);
+               box-shadow: 0 1px 3px oklch(0 0 0 / .12); }
+        45%  { opacity: 1; transform: translate(-12px, -12px) scale(1.18);
+               box-shadow: 0 7px 16px oklch(0 0 0 / .28); }
+        70%  { transform: translate(-12px, -12px) scale(0.93);
+               box-shadow: 0 2px 5px oklch(0 0 0 / .14); }
+        100% { opacity: 1; transform: translate(-12px, -12px) scale(1);
+               box-shadow: 0 2px 6px oklch(0 0 0 / .18); }
+      }
+      @keyframes pin-shine {
+        0%   { transform: translate(-160%, -160%) rotate(35deg); opacity: 0; }
+        20%  { opacity: 1; }
+        80%  { opacity: 1; }
+        100% { transform: translate(160%, 160%) rotate(35deg); opacity: 0; }
+      }
+
+      .pin {
+        position: absolute; width: 24px; height: 24px;
+        z-index: 5;
+        border-radius: 50%;
+        overflow: hidden;
+        background: oklch(0.32 0.006 286);
+        color: oklch(0.985 0 0);
+        font-weight: 600; font-size: 12px;
+        display: flex; align-items: center; justify-content: center;
+        transform: translate(-12px, -12px);
+        box-shadow: 0 2px 6px oklch(0 0 0 / .18);
+        pointer-events: auto; cursor: pointer;
+        border: 2px solid oklch(0.72 0.008 286);
+        /* Hover fires constantly — calm decelerating curve, no overshoot
+           wobble; the entrance keyframes own all the bounce. */
+        transition: transform 200ms var(--ease-out), box-shadow 200ms ease;
+      }
+      /* Only a freshly-saved pin plays the entrance. renderPins() rebuilds the
+         whole layer on every update, so animating the base .pin would replay
+         every pin's entrance on any comment change. */
+      /* Non-overshoot bezier so the keyframe percentages own all the bounce. */
+      .pin.is-new { animation: pin-in 360ms cubic-bezier(.22, 1, .36, 1) both; }
+      .pin > span { transform: none; position: relative; z-index: 1; }
+      .pin:hover {
+        transform: translate(-12px, -12px) scale(1.5);
+        box-shadow: 0 6px 18px oklch(0 0 0 / .30);
+      }
+      .pin::after {
+        content: "";
+        position: absolute; inset: 0;
+        border-radius: 50%;
+        overflow: hidden;
+        pointer-events: none;
+        background: transparent;
+      }
+      .pin:hover::after {
+        background: linear-gradient(
+          120deg,
+          transparent 0%,
+          oklch(1 0 0 / 0)   30%,
+          oklch(1 0 0 / .45) 50%,
+          oklch(1 0 0 / 0)   70%,
+          transparent 100%
+        );
+        background-size: 220% 220%;
+        animation: pin-shine 700ms cubic-bezier(.25, .1, .25, 1);
+      }
+      .pin.shine {
+        transform: translate(-12px, -12px) scale(1.5);
+        box-shadow: 0 6px 18px oklch(0 0 0 / .30);
+      }
+      .pin.shine::after {
+        background: linear-gradient(
+          120deg,
+          transparent 0%,
+          oklch(1 0 0 / 0)   30%,
+          oklch(1 0 0 / .55) 50%,
+          oklch(1 0 0 / 0)   70%,
+          transparent 100%
+        );
+        background-size: 220% 220%;
+        animation: pin-shine 1100ms cubic-bezier(.25, .1, .25, 1);
+      }
+
+      @keyframes composer-in {
+        0%   { opacity: 0; transform: translateY(20px) scale(0.82); }
+        30%  { opacity: 1; }
+        55%  { transform: translateY(-6px) scale(1.04); }
+        72%  { transform: translateY(1px) scale(0.975); }
+        85%  { transform: translateY(-1px) scale(1.01); }
+        93%  { transform: translateY(0) scale(0.997); }
+        100% { transform: translateY(0) scale(1); }
+      }
+      @keyframes composer-out {
+        0%   { opacity: 1; transform: scale(1) translateY(0); }
+        20%  { transform: scale(1.04) translateY(-4px); }
+        100% { opacity: 0; transform: scale(0.82) translateY(20px); }
+      }
+      @keyframes composer-shake {
+        0%, 100% { transform: translateX(0); }
+        15% { transform: translateX(-6px); }
+        30% { transform: translateX(6px); }
+        45% { transform: translateX(-4px); }
+        60% { transform: translateX(3px); }
+        75% { transform: translateX(-2px); }
+        90% { transform: translateX(1px); }
+      }
+      .composer.shake { animation: composer-shake 420ms var(--ease-out); }
+
+      /* Diagonal text shine: a bright streak sweeps across the rendered glyphs
+         only (background-clip:text), like a download-progress shimmer. */
+      @keyframes hint-shine {
+        from { background-position: 220% 0; }
+        to   { background-position: -120% 0; }
+      }
+      @keyframes hint-pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.45; }
+      }
+      .composer .hint {
+        display: inline-flex; align-items: center; gap: 5px;
+      }
+      .composer .hint.enhancing {
+        animation: hint-pulse 900ms ease-in-out infinite;
+      }
+      .composer .hint.shine {
+        background-image: linear-gradient(
+          100deg,
+          oklch(0.66 0.008 286)  0%,
+          oklch(0.66 0.008 286)  28%,
+          oklch(0.45 0.06  240)  42%,
+          oklch(0.25 0.16  240)  50%,
+          oklch(0.45 0.06  240)  58%,
+          oklch(0.66 0.008 286)  72%,
+          oklch(0.66 0.008 286) 100%
+        );
+        background-size: 320% 100%;
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+        color: transparent;
+        animation: hint-shine 1100ms cubic-bezier(.25, .1, .25, 1);
+      }
+      .composer .hint.shine kbd {
+        background: var(--muted);
+        border-color: var(--border);
+        background-image: linear-gradient(
+          100deg,
+          oklch(0.45 0.012 286)  0%,
+          oklch(0.45 0.012 286)  28%,
+          oklch(0.25 0.16  240)  50%,
+          oklch(0.45 0.012 286)  72%,
+          oklch(0.45 0.012 286) 100%
+        );
+        background-size: 320% 100%;
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+        color: transparent;
+        animation: hint-shine 1100ms cubic-bezier(.25, .1, .25, 1);
+      }
+      .composer {
+        position: fixed; width: 360px;
+        background: var(--card); color: var(--foreground);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 0;
+        overflow: hidden;
+        pointer-events: auto;
+        z-index: 10;
+        box-shadow:
+          0 1px 2px oklch(0 0 0 / .04),
+          0 8px 24px -8px oklch(0 0 0 / .12),
+          0 28px 56px -16px oklch(0 0 0 / .18);
+      }
+      .composer.mount-in  { animation: composer-in  580ms linear; }
+      .composer.mount-out { animation: composer-out 380ms cubic-bezier(.4, 0, .7, 0) forwards; }
+      /* Save commit lift (flight phase 1): shadow deepens and the border
+         confirms the save while WAAPI scales the card 1 → 1.03 (the
+         transform lives in JS so it wins over any inline transform the
+         mount spring left behind). The ghost flight then takes over —
+         see flight.js. */
+      .composer.lift {
+        transition:
+          box-shadow 140ms var(--ease-out),
+          border-color 140ms var(--ease-out);
+        border-color: color-mix(in oklab, var(--primary) 55%, transparent);
+        box-shadow:
+          0 2px 4px oklch(0 0 0 / .05),
+          0 14px 32px -8px oklch(0 0 0 / .16),
+          0 36px 72px -16px oklch(0 0 0 / .24);
+      }
+      /* Flight ghost (phase 2): a lightweight stand-in for the card — same
+         footprint, opaque surface, a pin-styled dot + one line of text —
+         that flies to the panel's page-facing edge. Position/size are set
+         inline from the measured rect; .fg-x / .fg-y are transform-only
+         wrappers (decoupled X and Y curves bow the path into an arc). */
+      .flight-ghost {
+        position: fixed;
+        pointer-events: none;
+        z-index: 12;
+      }
+      .flight-ghost .fg-x { width: 100%; height: 100%; }
+      .flight-ghost .fg-y {
+        display: flex; align-items: flex-start; gap: 8px;
+        box-sizing: border-box;
+        width: 100%; height: 100%;
+        padding: 13px 14px;
+        overflow: hidden;
+        background: var(--card);
+        border: 1px solid color-mix(in oklab, var(--primary) 45%, transparent);
+        border-radius: 14px;
+        box-shadow:
+          0 2px 4px oklch(0 0 0 / .05),
+          0 14px 32px -8px oklch(0 0 0 / .16),
+          0 36px 72px -16px oklch(0 0 0 / .24);
+      }
+      /* Same colorway as an on-page pin, so the ghost reads as "this pin's
+         card" while it travels. */
+      .flight-ghost .fg-dot {
+        flex: none;
+        width: 12px; height: 12px;
+        margin-top: 3px;
+        border-radius: 50%;
+        background: oklch(0.32 0.006 286);
+        border: 2px solid oklch(0.72 0.008 286);
+      }
+      .flight-ghost .fg-text {
+        min-width: 0;
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        font-size: 13px; font-weight: 500;
+        color: var(--foreground);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .pin.is-new { animation: none; }
+        /* No movement on hover — the shadow change alone signals the state. */
+        .pin { transition: box-shadow 200ms ease; }
+        .pin:hover { transform: translate(-12px, -12px); }
+        .pin::after, .pin.shine::after { animation: none; }
+        .cursor-badge { animation: none; }
+        .composer.mount-in,
+        .composer.mount-out { animation: none; }
+        .composer.shake { animation: none; }
+        /* flight.js never creates a ghost under reduced motion (it falls
+           back to a flat crossfade); this is belt-and-braces. */
+        .flight-ghost { display: none; }
+      }
+      .composer .stack { display: flex; flex-direction: column; gap: 0; }
+
+      .composer .shot {
+        position: relative; overflow: hidden;
+        background: oklch(0.975 0.002 286);
+        padding: 20px 20px 8px;
+        display: flex; align-items: center; justify-content: center;
+        min-height: 144px;
+      }
+      .composer .shot img {
+        display: block;
+        max-width: 100%;
+        max-height: 128px;
+        width: auto; height: auto;
+        object-fit: contain;
+        box-shadow:
+          0 2px 4px oklch(0 0 0 / .10),
+          0 10px 24px -4px oklch(0 0 0 / .22);
+      }
+      .composer .shot.shot-chips-only { min-height: 64px; background: var(--muted); }
+      /* Recording preview fills the slot edge-to-edge — no padding/letterbox. */
+      .composer .shot.shot-video { padding: 0; min-height: 0; background: #000; }
+      .composer .shot.shot-video .composer-video-wrap { width: 100%; }
+      .composer .shot::after {
+        content: '';
+        position: absolute; left: 0; right: 0; bottom: 0;
+        height: 20px;
+        background: linear-gradient(to bottom, transparent 0%, var(--card) 100%);
+        pointer-events: none;
+        z-index: 1;
+      }
+
+      .composer-content {
+        display: flex; flex-direction: column; gap: 12px;
+        padding: 8px 16px 10px 10px;
+      }
+      .composer-footer {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 8px;
+      }
+      .composer-footer .hint-left {
+        opacity: 0;
+        transition: opacity 160ms ease;
+      }
+      .composer-footer .hint-left.visible {
+        opacity: 1;
+      }
+      /* Inline status (unsupported / error / non-English) — wraps full-width
+         and reads as calm muted copy instead of a single clipped line. */
+      .composer-footer .hint-left.enhance-msg {
+        opacity: 1; flex: 1; max-width: 100%;
+        white-space: normal; line-height: 1.45;
+        color: var(--muted-foreground);
+      }
+
+      .chips-row { position: relative; }
+      .footer-chips {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+        width: 100%; padding: 0 0 0 4px;
+        cursor: default;
+      }
+      .footer-chips .tag {
+        display: inline-flex; align-items: center; gap: 0;
+        overflow: visible; box-shadow: none;
+        backdrop-filter: none; -webkit-backdrop-filter: none;
+      }
+      .tag-remove {
+        -webkit-appearance: none; appearance: none;
+        display: none; align-items: center; justify-content: center; flex-shrink: 0;
+        background: none; border: none;
+        margin: 0; padding: 0; cursor: pointer; width: 0; height: 10px;
+        color: inherit; opacity: 0; font-size: 12px; line-height: 1;
+      }
+      .tag-remove:hover { opacity: 0.9; }
+
+      /* Fluid Functionalism: keep the button in the layout always so the
+         chips row doesn't reflow when it appears. Hide it via opacity +
+         scale on a spring-eased curve (same --ease-spring the rest of the
+         overlay uses for organic pop-in motion). pointer-events drops to
+         none while invisible so it doesn't intercept clicks. */
+      .chips-add-btn {
+        display: flex; align-items: center; justify-content: center;
+        width: 18px; align-self: stretch; flex-shrink: 0;
+        border-radius: 4px; border: none;
+        background: oklch(0.93 0.002 286 / 0.8); color: oklch(0.56 0.008 286);
+        cursor: pointer; padding: 0; margin-left: 1px;
+        opacity: 0; transform: scale(0.85);
+        transform-origin: center;
+        pointer-events: none;
+        will-change: opacity, transform;
+        transition:
+          opacity 180ms var(--ease-spring),
+          transform 180ms var(--ease-spring),
+          background 120ms ease, color 120ms ease;
+      }
+      .footer-chips:hover .chips-add-btn.has-items,
+      .chips-add-btn.has-items.open {
+        opacity: 1; transform: scale(1);
+        pointer-events: auto;
+      }
+      .chips-add-btn:hover, .chips-add-btn.open {
+        background: oklch(0.86 0.004 286); color: oklch(0.28 0.01 286);
+      }
+      .chips-picker {
+        position: absolute; top: calc(100% + 6px); left: -4px; right: -4px; z-index: 200;
+        background: var(--card); border: 1px solid var(--border);
+        border-radius: 9px; padding: 8px;
+        box-shadow: 0 4px 20px -4px oklch(0 0 0 / .16), 0 1px 4px oklch(0 0 0 / .06);
+        display: flex; flex-direction: column; gap: 8px;
+        transform-origin: top center;
+        will-change: opacity, transform;
+      }
+      /* .hidden uses display:none so a fully-closed picker doesn't take
+         hit-testing space. The open/close animation removes this first, then
+         animates opacity/transform on .chips-picker itself. */
+      .chips-picker.hidden { display: none; }
+      /* shadcn Input look, ported into the shadow DOM. */
+      .chips-search {
+        width: 100%; box-sizing: border-box;
+        border: 1px solid var(--border); border-radius: 6px;
+        background: transparent;
+        padding: 0 8px; height: 28px;
+        font-family: inherit; font-size: 12px; line-height: 1;
+        color: var(--foreground);
+        outline: none;
+        transition: border-color 120ms ease, box-shadow 120ms ease;
+      }
+      .chips-search::placeholder { color: oklch(0.66 0.006 286); }
+      .chips-search:focus, .chips-search:focus-visible {
+        border-color: oklch(0.55 0.01 286);
+        box-shadow: 0 0 0 3px oklch(0.55 0.01 286 / 0.18);
+      }
+      .chips-picker-items {
+        display: flex; flex-wrap: wrap; gap: 4px;
+        will-change: opacity;
+      }
+      .chips-picker-items .tag { will-change: opacity, transform; }
+      .chips-picker .tag {
+        cursor: pointer; box-shadow: none;
+        backdrop-filter: none; -webkit-backdrop-filter: none;
+        transition: opacity 100ms;
+      }
+      .chips-picker .tag:hover { opacity: 0.75; }
+
+      .shot-chips {
+        position: absolute;
+        left: 10px; bottom: 10px;
+        display: flex; flex-wrap: wrap; gap: 4px;
+        max-width: calc(100% - 20px);
+      }
+      .tag {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 10.5px; line-height: 1; font-weight: 500;
+        padding: 4px 7px; border-radius: 6px;
+        background: oklch(1 0 0 / .92); border: 1px solid oklch(0 0 0 / .08); color: var(--foreground);
+        backdrop-filter: blur(8px) saturate(140%);
+        box-shadow: 0 2px 6px oklch(0 0 0 / .14);
+        max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      }
+      .tag.tag-tag     { background: oklch(0.96 0.04 250 / .96); border-color: oklch(0.42 0.16 250 / .25); color: oklch(0.36 0.18 250); }
+      .tag.tag-id      { background: oklch(0.97 0.05 80  / .96); border-color: oklch(0.45 0.15 60  / .25); color: oklch(0.40 0.16 60); }
+      .tag.tag-testid  { background: oklch(0.96 0.05 160 / .96); border-color: oklch(0.42 0.12 160 / .25); color: oklch(0.36 0.14 160); }
+      .tag.tag-semantic{ background: oklch(0.96 0.05 60  / .96); border-color: oklch(0.45 0.15 45  / .25); color: oklch(0.40 0.16 45); }
+      .tag.tag-type    { background: oklch(0.96 0.04 300 / .96); border-color: oklch(0.42 0.14 300 / .25); color: oklch(0.38 0.16 300); }
+
+      .composer .composer-title {
+        width: 100%; box-sizing: border-box;
+        border: 0; border-radius: 0;
+        padding: 0 0 0 4px;
+        margin-bottom: 2px;
+        font-family: inherit; font-size: 13px; font-weight: 500; line-height: 1.5;
+        color: var(--foreground);
+        outline: none; background: transparent;
+      }
+      .composer .composer-title::placeholder { color: oklch(0.78 0.008 286); }
+      .composer textarea, .composer .composer-desc {
+        width: 100%; box-sizing: border-box;
+        min-height: 50px; max-height: 180px; resize: none;
+        border: 0; border-radius: 0;
+        padding: 0 0 0 4px;
+        font-family: inherit; font-size: 13px; line-height: 1.625;
+        color: var(--foreground);
+        outline: none; background: transparent;
+      }
+      .composer textarea::placeholder, .composer .composer-desc::placeholder { color: oklch(0.78 0.008 286); }
+
+      .enhance-view {
+        width: 100%; box-sizing: border-box;
+        min-height: 76px; max-height: 240px;
+        overflow-y: auto;
+        font-family: inherit; font-size: 13px; line-height: 1.625;
+        color: var(--foreground);
+      }
+      .enhance-original {
+        margin: 0 0 10px; padding: 0;
+        color: oklch(0.66 0.008 286);
+        text-decoration: line-through;
+        text-decoration-color: oklch(0.72 0.008 286);
+        white-space: pre-wrap; word-break: break-word;
+      }
+      .enhance-new {
+        margin: 0; padding: 0;
+        white-space: pre-wrap; word-break: break-word;
+      }
+      .enhance-actions {
+        display: flex; gap: 6px; margin-left: auto;
+      }
+      .enhance-btn {
+        font-family: inherit; font-size: 11.5px; font-weight: 500;
+        padding: 3px 10px; border-radius: 6px; cursor: pointer;
+        border: 1px solid transparent; line-height: 1.4;
+        transition: background 100ms ease, opacity 100ms ease;
+      }
+      .enhance-cancel-btn {
+        background: transparent; color: var(--muted-foreground);
+        border-color: oklch(0.86 0.006 286);
+      }
+      .enhance-cancel-btn:hover { background: var(--muted); color: var(--foreground); }
+      .enhance-accept-btn {
+        background: var(--foreground); color: var(--background);
+      }
+      .enhance-accept-btn:hover { opacity: 0.82; }
+
+      .composer .row {
+        display: flex; justify-content: space-between; align-items: center;
+        gap: 4px;
+      }
+      .composer .hint {
+        font-size: 11px; color: oklch(0.84 0.004 286);
+        display: inline-flex; align-items: center; gap: 5px;
+      }
+      .composer .hint kbd {
+        background: var(--muted);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 1px 5px;
+        font-size: 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        color: oklch(0.45 0.012 286);
+      }
+      .composer button:not(.tag-remove):not(.chips-add-btn) {
+        font: inherit; font-size: 13px; font-weight: 500;
+        padding: 7px 13px; border-radius: 8px; border: 0; cursor: pointer;
+        transition: background-color 160ms var(--ease-out),
+                    color 160ms ease,
+                    font-weight 200ms ease,
+                    transform 140ms var(--ease-spring),
+                    box-shadow 160ms var(--ease-out);
+        font-variation-settings: "wght" 500;
+      }
+      .composer button:focus-visible {
+        outline: 2px solid var(--primary); outline-offset: 2px;
+      }
+      .composer .btn-primary {
+        background: var(--primary); color: var(--primary-foreground);
+        box-shadow: 0 1px 2px oklch(0 0 0 / .06);
+      }
+      .composer .btn-primary:hover {
+        background: oklch(0.46 0.142 242.749);
+        font-variation-settings: "wght" 600;
+        box-shadow: 0 4px 12px oklch(0.5 0.134 242.749 / .35);
+      }
+      .composer .btn-primary:active { transform: translateY(1px) scale(.985); }
+      .composer .btn-ghost {
+        background: transparent; color: var(--muted-foreground);
+      }
+      .composer .btn-ghost:hover {
+        background: var(--accent); color: var(--foreground);
+        font-variation-settings: "wght" 600;
+      }

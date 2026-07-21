@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Teal Button</title>
+<style>
+  :root {
+    --teal-50:  #E8F7F6;
+    --teal-300: #6CC9C4;
+    --teal-400: #54B7B2;
+    --teal-500: #3E9F9A;
+    --teal-600: #2E8C87;
+    --teal-700: #1F7470;
+    --ink: #ffffff;
+    --shadow: rgba(46, 140, 135, 0.42);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    height: 100%;
+    background:
+      radial-gradient(1200px 600px at 50% 12%, rgba(108, 201, 196, 0.12), transparent 60%),
+      #fbfcfc;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    color: #1a1a1a;
+  }
+
+  .stage {
+    min-height: 100%;
+    display: grid;
+    place-items: center;
+    padding: 96px 24px;
+  }
+
+  .row {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 22px;
+  }
+
+  .label {
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #8a8f93;
+  }
+
+  .btn {
+    --h: 44px;
+    --r: 12px;
+
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    height: var(--h);
+    padding: 0 18px 0 14px;
+    border: 0;
+    border-radius: var(--r);
+    font: 600 14px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+    letter-spacing: 0.005em;
+    color: var(--ink);
+    cursor: pointer;
+    isolation: isolate;
+    background:
+      linear-gradient(180deg, var(--teal-300) 0%, var(--teal-400) 55%, var(--teal-500) 100%);
+    box-shadow:
+      0 12px 24px -10px var(--shadow),
+      0 4px 10px -4px rgba(46, 140, 135, 0.28),
+      inset 0 1px 0 rgba(255, 255, 255, 0.55),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.08);
+    transition:
+      transform 220ms cubic-bezier(.2,.8,.2,1),
+      box-shadow 220ms ease,
+      background 220ms ease;
+    will-change: transform, box-shadow;
+  }
+
+  .btn::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background:
+      radial-gradient(120% 80% at 50% -30%, rgba(255, 255, 255, 0.28), transparent 55%);
+    pointer-events: none;
+  }
+
+  .btn:hover {
+    transform: translateY(-1px);
+    box-shadow:
+      0 18px 32px -12px var(--shadow),
+      0 6px 14px -4px rgba(46, 140, 135, 0.32),
+      inset 0 1px 0 rgba(255, 255, 255, 0.6),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.08);
+  }
+
+  .btn:active {
+    transform: translateY(0);
+    transition-duration: 80ms;
+    box-shadow:
+      0 6px 14px -8px var(--shadow),
+      0 2px 4px -2px rgba(46, 140, 135, 0.22),
+      inset 0 1px 0 rgba(255, 255, 255, 0.4),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.1);
+    background:
+      linear-gradient(180deg, var(--teal-400) 0%, var(--teal-500) 55%, var(--teal-600) 100%);
+  }
+
+  .btn:focus-visible {
+    outline: none;
+    box-shadow:
+      0 12px 24px -10px var(--shadow),
+      0 4px 10px -4px rgba(46, 140, 135, 0.28),
+      inset 0 1px 0 rgba(255, 255, 255, 0.55),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.08),
+      0 0 0 3px rgba(108, 201, 196, 0.45);
+  }
+
+  .btn__icon {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.95);
+    color: var(--teal-600);
+    flex: 0 0 auto;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.8),
+      0 1px 2px rgba(0, 0, 0, 0.08);
+  }
+
+  .btn__icon svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .btn__label {
+    line-height: 1;
+  }
+
+  .btn__count {
+    margin-left: 4px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.22);
+    border: 1px solid rgba(255, 255, 255, 0.32);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: rgba(255, 255, 255, 0.96);
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .btn { transition: none; }
+  }
+</style>
+</head>
+<body>
+  <main class="stage">
+    <div class="row">
+      <span class="label">Imported · primary action</span>
+
+      <button class="btn" type="button">
+        <span class="btn__icon" aria-hidden="true">
+          <svg viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
+            <path d="M2.6 1.2 h2.2 v4.6 l3.6 -4.6 h2.6 l-3.9 4.95 4.05 5.65 h-2.7 l-3.65 -5.2 v5.2 h-2.2 z" />
+          </svg>
+        </span>
+        <span class="btn__label">Imported</span>
+        <span class="btn__count">3,721</span>
+      </button>
+    </div>
+  </main>
+</body>
+</html>

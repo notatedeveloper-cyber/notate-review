@@ -1,0 +1,2 @@
+/* Tiny stub. All real styling lives inside the Shadow DOM (see pin-overlay.js)
+   so page CSS can't bleed in. Keeping this file present so the manifest stays valid. */
